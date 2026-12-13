@@ -1,22 +1,58 @@
+
 import {
     ShoppingBasket,
     Smartphone,
     Shirt,
     Sparkles,
     House,
-    ArrowRight
+    ArrowRight,
+    Star
 } from "lucide-react";
-import { Link } from "react-router"
-import heroBg from "../../assets/herobg.jpeg"
-import butterfly from "../../assets/butterfly.gif"
+
+import { Link } from "react-router";
 import { motion, useAnimation } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import heroBg from "../../assets/herobg.jpeg";
+import butterfly from "../../assets/butterfly.gif";
+
+import { GetAllProducts } from "../../Services/ProductAPI";
 
 const Home = () => {
 
     const butterflyControls = useAnimation();
-    const [isScared, setIsScared] = useState(false);
 
+    const [isScared, setIsScared] = useState(false);
+    const [products, setProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    // Fetch Products
+    useEffect(() => {
+
+        const fetchProducts = async () => {
+            try {
+                setLoading(true);
+
+                const data = await GetAllProducts();
+
+                setProducts(data.products || []);
+
+            } catch (error) {
+                console.error("Product fetching error:", error);
+
+                setError("Unable to load products. Please try again.");
+
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchProducts();
+
+    }, []);
+
+    // Butterfly Animation
     const handleButterflyHover = async () => {
         if (isScared) return;
 
@@ -45,6 +81,7 @@ const Home = () => {
         });
     };
 
+    // Categories
     const categories = [
         { name: "Groceries", icon: ShoppingBasket },
         { name: "Electronics", icon: Smartphone },
@@ -78,11 +115,10 @@ const Home = () => {
                     backgroundImage: `url(${heroBg})`
                 }}
             >
-                {/* Dark overlay */}
+
                 <div className="absolute inset-0 -z-10 bg-brand/60" />
 
-
-                {/* Flying Bee */}
+                {/* Flying Butterfly */}
                 <motion.div
                     className="pointer-events-auto absolute right-[15%] top-[15%] z-10 cursor-pointer"
                     animate={butterflyControls}
@@ -95,7 +131,6 @@ const Home = () => {
                         className="h-20 w-20 object-contain sm:h-24 sm:w-24"
                     />
                 </motion.div>
-
 
                 {/* Banner Content */}
                 <div className="relative z-20 max-w-lg">
@@ -123,11 +158,11 @@ const Home = () => {
                 </div>
             </section>
 
-
             {/* Categories */}
             <section id="categories">
 
                 <div className="mb-5 flex items-center justify-between">
+
                     <div>
                         <h2 className="text-xl font-bold text-heading">
                             Shop by Category
@@ -145,6 +180,7 @@ const Home = () => {
                         View all
                         <ArrowRight size={16} />
                     </Link>
+
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -173,35 +209,193 @@ const Home = () => {
 
             </section>
 
-            {/* Featured Products */}
+            {/* Popular Products */}
             <section>
 
-                <div className="mb-5">
-                    <h2 className="text-xl font-bold text-heading">
-                        Popular Products
-                    </h2>
+                <div className="mb-5 flex items-center justify-between">
 
-                    <p className="mt-1 text-sm text-body">
-                        Discover products customers love.
-                    </p>
-                </div>
+                    <div>
+                        <h2 className="text-xl font-bold text-heading">
+                            Popular Products
+                        </h2>
 
-                <div className="rounded-2xl border border-dashed border-border bg-white p-10 text-center">
+                        <p className="mt-1 text-sm text-body">
+                            Discover products customers love.
+                        </p>
+                    </div>
 
-                    <ShoppingBasket
-                        size={40}
-                        className="mx-auto text-brand-light"
-                    />
-
-                    <h3 className="mt-4 font-semibold text-heading">
-                        Products coming soon
-                    </h3>
-
-                    <p className="mt-2 text-sm text-body">
-                        We'll connect this section to our product database next.
-                    </p>
+                    <Link
+                        to="/customer/products"
+                        className="flex items-center gap-1 text-sm font-semibold text-brand"
+                    >
+                        View all
+                        <ArrowRight size={16} />
+                    </Link>
 
                 </div>
+
+                {/* Loading Skeleton */}
+                {loading && (
+
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+
+                        {[1, 2, 3, 4].map((item) => (
+                            <div
+                                key={item}
+                                className="animate-pulse overflow-hidden rounded-2xl border border-border bg-white"
+                            >
+                                <div className="aspect-square bg-gray-200" />
+
+                                <div className="space-y-3 p-4">
+                                    <div className="h-3 w-1/3 rounded bg-gray-200" />
+                                    <div className="h-4 w-3/4 rounded bg-gray-200" />
+                                    <div className="h-4 w-1/2 rounded bg-gray-200" />
+                                </div>
+                            </div>
+                        ))}
+
+                    </div>
+
+                )}
+
+                {/* Error */}
+                {!loading && error && (
+
+                    <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
+
+                        <p className="text-sm font-medium text-red-600">
+                            {error}
+                        </p>
+
+                    </div>
+
+                )}
+
+                {/* Empty Products */}
+                {!loading && !error && products.length === 0 && (
+
+                    <div className="rounded-2xl border border-dashed border-border bg-white p-10 text-center">
+
+                        <ShoppingBasket
+                            size={40}
+                            className="mx-auto text-brand-light"
+                        />
+
+                        <h3 className="mt-4 font-semibold text-heading">
+                            No products available yet
+                        </h3>
+
+                        <p className="mt-2 text-sm text-body">
+                            Check back soon for exciting products!
+                        </p>
+
+                    </div>
+
+                )}
+
+                {/* Product Cards */}
+                {!loading && !error && products.length > 0 && (
+
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+
+                        {products.slice(0, 8).map((product) => (
+
+                            <Link
+                                to={`/customer/products/${product._id}`}
+                                key={product._id}
+                                className="group overflow-hidden rounded-2xl border border-border bg-white transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+                            >
+
+                                {/* Product Image */}
+                                <div className="relative aspect-square overflow-hidden bg-background">
+
+                                    {product.images?.[0] ? (
+
+                                        <img
+                                            src={product.images[0]}
+                                            alt={product.name}
+                                            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                                        />
+
+                                    ) : (
+
+                                        <div className="flex h-full items-center justify-center">
+                                            <ShoppingBasket
+                                                size={45}
+                                                className="text-brand-light"
+                                            />
+                                        </div>
+
+                                    )}
+
+                                    {product.discountPrice != null && (
+                                        <span className="absolute left-3 top-3 rounded-full bg-accent px-3 py-1 text-xs font-bold text-heading">
+                                            SALE
+                                        </span>
+                                    )}
+
+                                </div>
+
+                                {/* Product Information */}
+                                <div className="p-3 sm:p-4">
+
+                                    <p className="text-xs font-medium text-brand">
+                                        {product.category}
+                                    </p>
+
+                                    <h3 className="mt-1 truncate text-sm font-semibold text-heading">
+                                        {product.name}
+                                    </h3>
+
+                                    <p className="mt-1 text-xs text-body">
+                                        {product.brand || "Swift Store"}
+                                    </p>
+
+                                    <div className="mt-3 flex items-center justify-between gap-2">
+
+                                        <div className="flex flex-wrap items-center gap-2">
+
+                                            <span className="text-sm font-bold text-heading">
+                                                NPR {product.discountPrice ?? product.price}
+                                            </span>
+
+                                            {product.discountPrice != null && (
+                                                <span className="text-xs text-body line-through">
+                                                    NPR {product.price}
+                                                </span>
+                                            )}
+
+                                        </div>
+
+                                        <ShoppingBasket
+                                            size={19}
+                                            className="shrink-0 text-brand"
+                                        />
+
+                                    </div>
+
+                                    <div className="mt-3 flex items-center gap-1 text-xs text-body">
+
+                                        <Star
+                                            size={13}
+                                            className="fill-accent text-accent"
+                                        />
+
+                                        <span>
+                                            {product.stock > 0 ? "In Stock" : "Out of Stock"}
+                                        </span>
+
+                                    </div>
+
+                                </div>
+
+                            </Link>
+
+                        ))}
+
+                    </div>
+
+                )}
 
             </section>
 

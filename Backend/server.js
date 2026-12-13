@@ -4,6 +4,8 @@ import dotenv from "dotenv"
 import authrouter from "./routes/AuthRoute.js"
 import cookieParser from "cookie-parser"
 import cors from "cors"
+import ProductRoutes from "./routes/ProductRoutes.js"
+import CartRouter from "./routes/CartRoutes.js"
 
 dotenv.config();
 
@@ -24,7 +26,10 @@ app.get("/", (req, res) => {
     });
 });
 
-app.use("/api/v1/auth", authrouter);
+app.use("/api/v1/auth", authrouter)
+app.use("/api/v1/products", ProductRoutes)
+app.use("/api/v1/cart", CartRouter);
+
 
 const startServer = async () => {
     await connectDB();

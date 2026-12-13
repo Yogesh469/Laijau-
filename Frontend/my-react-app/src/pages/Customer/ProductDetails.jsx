@@ -1,117 +1,123 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+
 import {
     ArrowLeft,
     ShoppingCart,
-    Star,
     Plus,
     Minus,
     Truck,
     ShieldCheck,
     RotateCcw,
     CheckCircle2,
+    Package
 } from "lucide-react";
 
+import { GetSingleProduct } from "../../Services/ProductAPI";
+import { AddToCart } from "../../Services/CartAPI";
+
 const ProductDetails = () => {
+
     const { id } = useParams();
+
+    const [product, setProduct] = useState(null);
     const [quantity, setQuantity] = useState(1);
 
-    const products = [
-        {
-            id: 1,
-            name: "Fresh Red Apples",
-            category: "Groceries",
-            price: 250,
-            oldPrice: 300,
-            rating: 4.8,
-            reviews: 124,
-            stock: 25,
-            image: "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=1000",
-            description:
-                "Enjoy fresh, juicy and naturally sweet red apples. Perfect for healthy snacks, fresh juices and everyday nutrition.",
-        },
-        {
-            id: 2,
-            name: "Wireless Headphones",
-            category: "Electronics",
-            price: 2499,
-            oldPrice: 2999,
-            rating: 4.7,
-            reviews: 89,
-            stock: 12,
-            image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1000",
-            description:
-                "Experience immersive sound with comfortable wireless headphones. Perfect for music, entertainment and everyday use.",
-        },
-        {
-            id: 3,
-            name: "Casual Sneakers",
-            category: "Fashion",
-            price: 1899,
-            oldPrice: 2299,
-            rating: 4.5,
-            reviews: 76,
-            stock: 18,
-            image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=1000",
-            description:
-                "Comfortable and stylish casual sneakers designed for everyday wear. A great addition to your daily wardrobe.",
-        },
-        {
-            id: 4,
-            name: "Skincare Essentials",
-            category: "Beauty",
-            price: 799,
-            oldPrice: 999,
-            rating: 4.6,
-            reviews: 102,
-            stock: 20,
-            image: "https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=1000",
-            description:
-                "A skincare collection for your everyday personal care routine. Keep your skin feeling fresh and refreshed.",
-        },
-        {
-            id: 5,
-            name: "Modern Table Lamp",
-            category: "Household",
-            price: 1299,
-            oldPrice: 1599,
-            rating: 4.4,
-            reviews: 54,
-            stock: 8,
-            image: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=1000",
-            description:
-                "Give your space a warm and modern look with this elegant table lamp. Ideal for bedrooms and workspaces.",
-        },
-        {
-            id: 6,
-            name: "Fresh Strawberries",
-            category: "Groceries",
-            price: 350,
-            oldPrice: 400,
-            rating: 4.9,
-            reviews: 143,
-            stock: 30,
-            image: "https://images.unsplash.com/photo-1464965911861-746a04b4bca6?w=1000",
-            description:
-                "Fresh and delicious strawberries, perfect for smoothies, desserts and healthy snacks.",
-        },
-    ];
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [retry, setRetry] = useState(0);
 
-    const product = products.find(
-        (item) => item.id === Number(id)
-    );
+    // Cart states
+    const [addingToCart, setAddingToCart] = useState(false);
+    const [cartMessage, setCartMessage] = useState("");
+    const [cartError, setCartError] = useState("");
 
-    if (!product) {
+    // Fetch single product
+    useEffect(() => {
+
+        const fetchProduct = async () => {
+            try {
+                setLoading(true);
+                setError("");
+                setProduct(null);
+                setQuantity(1);
+
+                const data = await GetSingleProduct(id);
+
+                setProduct(data.product);
+
+            } catch (error) {
+                console.error("Product fetching error:", error);
+
+                setError(
+                    error.response?.status === 404
+                        ? "Product not found."
+                        : error.response?.data?.message ||
+                          "Unable to load product. Please try again."
+                );
+
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchProduct();
+
+    }, [id, retry]);
+
+    // Loading Skeleton
+    if (loading) {
+        return (
+            <div className="mx-auto max-w-7xl animate-pulse space-y-8">
+
+                <div className="h-5 w-36 rounded bg-gray-200" />
+
+                <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
+
+                    <div className="h-[350px] rounded-3xl bg-gray-200 sm:h-[480px]" />
+
+                    <div className="space-y-5 py-6">
+                        <div className="h-4 w-28 rounded bg-gray-200" />
+                        <div className="h-10 w-3/4 rounded bg-gray-200" />
+                        <div className="h-5 w-32 rounded bg-gray-200" />
+                        <div className="h-9 w-40 rounded bg-gray-200" />
+                        <div className="h-24 rounded bg-gray-200" />
+                        <div className="h-12 w-36 rounded bg-gray-200" />
+                        <div className="h-14 rounded-xl bg-gray-200" />
+                    </div>
+
+                </div>
+
+            </div>
+        );
+    }
+
+    // Error / Product Not Found
+    if (error || !product) {
         return (
             <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-                <h2 className="text-2xl font-bold text-heading">
-                    Product Not Found
+
+                <Package size={55} className="text-gray-300" />
+
+                <h2 className="mt-5 text-2xl font-bold text-heading">
+                    {error === "Product not found."
+                        ? "Product Not Found"
+                        : "Something Went Wrong"}
                 </h2>
 
                 <p className="mt-2 text-body">
-                    The product you are looking for does not exist.
+                    {error || "The product you are looking for does not exist."}
                 </p>
+
+                {error !== "Product not found." && (
+                    <button
+                        onClick={() => setRetry((prev) => prev + 1)}
+                        className="mt-5 rounded-xl bg-brand px-6 py-3 font-semibold text-white transition hover:bg-brand-light"
+                    >
+                        Try Again
+                    </button>
+                )}
 
                 <Link
                     to="/customer/products"
@@ -120,23 +126,71 @@ const ProductDetails = () => {
                     <ArrowLeft size={18} />
                     Back to Products
                 </Link>
+
             </div>
         );
     }
 
-    const discount = Math.round(
-        ((product.oldPrice - product.price) / product.oldPrice) * 100
-    );
+    // Actual selling price
+    const sellingPrice = product.discountPrice ?? product.price;
 
+    // Check discount
+    const hasDiscount =
+        product.discountPrice != null &&
+        product.discountPrice < product.price;
+
+    const discount = hasDiscount
+        ? Math.round(
+            ((product.price - product.discountPrice) / product.price) * 100
+        )
+        : 0;
+
+    const savings = hasDiscount
+        ? product.price - product.discountPrice
+        : 0;
+
+    const isInStock = product.stock > 0 && product.isAvailable;
+
+    // Quantity handlers
     const increaseQuantity = () => {
         if (quantity < product.stock) {
             setQuantity((previous) => previous + 1);
+            setCartMessage("");
+            setCartError("");
         }
     };
 
     const decreaseQuantity = () => {
         if (quantity > 1) {
             setQuantity((previous) => previous - 1);
+            setCartMessage("");
+            setCartError("");
+        }
+    };
+
+    // Add product to cart
+    const handleAddToCart = async () => {
+        try {
+            setAddingToCart(true);
+            setCartMessage("");
+            setCartError("");
+
+            const data = await AddToCart(product._id, quantity);
+
+            setCartMessage(
+                data.message || "Product added to cart successfully!"
+            );
+
+        } catch (error) {
+            console.error("Add to cart error:", error);
+
+            setCartError(
+                error.response?.data?.message ||
+                "Unable to add product to cart. Please try again."
+            );
+
+        } finally {
+            setAddingToCart(false);
         }
     };
 
@@ -157,16 +211,25 @@ const ProductDetails = () => {
 
                 {/* Product Image */}
                 <div className="overflow-hidden rounded-3xl border border-border bg-white p-3 shadow-sm">
-                    <div className="relative overflow-hidden rounded-2xl bg-gray-100">
-                        <img
-                            src={product.image}
-                            alt={product.name}
-                            className="h-[350px] w-full object-cover sm:h-[480px]"
-                        />
 
-                        <span className="absolute left-5 top-5 rounded-full bg-accent px-4 py-2 text-sm font-bold text-heading">
-                            {discount}% OFF
-                        </span>
+                    <div className="relative flex h-[350px] items-center justify-center overflow-hidden rounded-2xl bg-gray-100 sm:h-[480px]">
+
+                        {product.images?.length > 0 ? (
+                            <img
+                                src={product.images[0]}
+                                alt={product.name}
+                                className="h-full w-full object-cover"
+                            />
+                        ) : (
+                            <Package size={80} className="text-gray-300" />
+                        )}
+
+                        {hasDiscount && (
+                            <span className="absolute left-5 top-5 rounded-full bg-accent px-4 py-2 text-sm font-bold text-heading">
+                                {discount}% OFF
+                            </span>
+                        )}
+
                     </div>
                 </div>
 
@@ -181,41 +244,36 @@ const ProductDetails = () => {
                         {product.name}
                     </h1>
 
-                    {/* Rating */}
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1 rounded-lg bg-yellow-50 px-3 py-2">
-                            <Star
-                                size={17}
-                                className="fill-yellow-400 text-yellow-400"
-                            />
-
-                            <span className="font-bold text-heading">
-                                {product.rating}
-                            </span>
-                        </div>
-
-                        <span className="text-sm text-body">
-                            ({product.reviews} reviews)
-                        </span>
-                    </div>
+                    {product.brand && (
+                        <p className="mt-2 text-sm text-body">
+                            Brand: {product.brand}
+                        </p>
+                    )}
 
                     {/* Price */}
                     <div className="mt-7 flex flex-wrap items-center gap-3">
+
                         <span className="text-3xl font-bold text-brand">
-                            Rs. {product.price.toLocaleString("en-IN")}
+                            Rs. {sellingPrice.toLocaleString("en-IN")}
                         </span>
 
-                        <span className="text-lg text-body line-through">
-                            Rs. {product.oldPrice.toLocaleString("en-IN")}
-                        </span>
+                        {hasDiscount && (
+                            <>
+                                <span className="text-lg text-body line-through">
+                                    Rs. {product.price.toLocaleString("en-IN")}
+                                </span>
 
-                        <span className="rounded-lg bg-green-100 px-3 py-1 text-sm font-bold text-green-700">
-                            Save Rs. {(product.oldPrice - product.price).toLocaleString("en-IN")}
-                        </span>
+                                <span className="rounded-lg bg-green-100 px-3 py-1 text-sm font-bold text-green-700">
+                                    Save Rs. {savings.toLocaleString("en-IN")}
+                                </span>
+                            </>
+                        )}
+
                     </div>
 
                     {/* Description */}
                     <div className="mt-7 border-t border-border pt-6">
+
                         <h3 className="font-bold text-heading">
                             Product Description
                         </h3>
@@ -223,68 +281,100 @@ const ProductDetails = () => {
                         <p className="mt-3 leading-7 text-body">
                             {product.description}
                         </p>
+
                     </div>
 
                     {/* Stock Status */}
                     <div className="mt-6 flex items-center gap-2">
+
                         <CheckCircle2
                             size={19}
-                            className="text-green-600"
+                            className={isInStock ? "text-green-600" : "text-red-500"}
                         />
 
-                        <span className="text-sm font-semibold text-green-700">
-                            {product.stock} items available
+                        <span className={`text-sm font-semibold ${
+                            isInStock ? "text-green-700" : "text-red-600"
+                        }`}>
+                            {isInStock
+                                ? `${product.stock} items available`
+                                : "Currently out of stock"}
                         </span>
+
                     </div>
 
                     {/* Quantity Selector */}
-                    <div className="mt-7">
-                        <p className="mb-3 text-sm font-bold text-heading">
-                            Select Quantity
-                        </p>
+                    {isInStock && (
+                        <div className="mt-7">
 
-                        <div className="flex w-fit items-center overflow-hidden rounded-xl border border-border bg-white">
-                            <button
-                                type="button"
-                                onClick={decreaseQuantity}
-                                disabled={quantity === 1}
-                                aria-label="Decrease quantity"
-                                className="flex h-12 w-12 items-center justify-center text-heading transition hover:bg-gray-100 disabled:opacity-40"
-                            >
-                                <Minus size={18} />
-                            </button>
+                            <p className="mb-3 text-sm font-bold text-heading">
+                                Select Quantity
+                            </p>
 
-                            <span className="flex h-12 w-14 items-center justify-center border-x border-border font-bold text-heading">
-                                {quantity}
-                            </span>
+                            <div className="flex w-fit items-center overflow-hidden rounded-xl border border-border bg-white">
 
-                            <button
-                                type="button"
-                                onClick={increaseQuantity}
-                                disabled={quantity >= product.stock}
-                                aria-label="Increase quantity"
-                                className="flex h-12 w-12 items-center justify-center text-heading transition hover:bg-gray-100 disabled:opacity-40"
-                            >
-                                <Plus size={18} />
-                            </button>
+                                <button
+                                    type="button"
+                                    onClick={decreaseQuantity}
+                                    disabled={quantity === 1 || addingToCart}
+                                    aria-label="Decrease quantity"
+                                    className="flex h-12 w-12 items-center justify-center text-heading transition hover:bg-gray-100 disabled:opacity-40"
+                                >
+                                    <Minus size={18} />
+                                </button>
+
+                                <span className="flex h-12 w-14 items-center justify-center border-x border-border font-bold text-heading">
+                                    {quantity}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    onClick={increaseQuantity}
+                                    disabled={quantity >= product.stock || addingToCart}
+                                    aria-label="Increase quantity"
+                                    className="flex h-12 w-12 items-center justify-center text-heading transition hover:bg-gray-100 disabled:opacity-40"
+                                >
+                                    <Plus size={18} />
+                                </button>
+
+                            </div>
                         </div>
-                    </div>
+                    )}
 
                     {/* Add to Cart */}
                     <button
                         type="button"
-                        className="mt-7 flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-brand font-bold text-white transition hover:bg-brand-light"
+                        onClick={handleAddToCart}
+                        disabled={!isInStock || addingToCart}
+                        className="mt-7 flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-brand font-bold text-white transition hover:bg-brand-light disabled:cursor-not-allowed disabled:bg-gray-400"
                     >
                         <ShoppingCart size={21} />
-                        Add to Cart
+
+                        {addingToCart
+                            ? "Adding..."
+                            : isInStock
+                                ? "Add to Cart"
+                                : "Out of Stock"}
                     </button>
+
+                    {/* Cart Success Message */}
+                    {cartMessage && (
+                        <p className="mt-3 text-sm font-semibold text-green-600">
+                            {cartMessage}
+                        </p>
+                    )}
+
+                    {/* Cart Error Message */}
+                    {cartError && (
+                        <p className="mt-3 text-sm font-semibold text-red-600">
+                            {cartError}
+                        </p>
+                    )}
 
                     {/* Delivery Information */}
                     <div className="mt-8 grid grid-cols-1 gap-4 border-t border-border pt-6 sm:grid-cols-3">
 
                         <div className="flex items-center gap-3">
                             <Truck size={23} className="shrink-0 text-brand" />
-
                             <span className="text-xs font-medium text-body">
                                 Fast Delivery
                             </span>
@@ -292,7 +382,6 @@ const ProductDetails = () => {
 
                         <div className="flex items-center gap-3">
                             <ShieldCheck size={23} className="shrink-0 text-brand" />
-
                             <span className="text-xs font-medium text-body">
                                 Secure Payment
                             </span>
@@ -300,34 +389,40 @@ const ProductDetails = () => {
 
                         <div className="flex items-center gap-3">
                             <RotateCcw size={23} className="shrink-0 text-brand" />
-
                             <span className="text-xs font-medium text-body">
                                 Easy Returns
                             </span>
                         </div>
 
                     </div>
+
                 </div>
             </section>
 
             {/* Order Summary */}
-            <section className="rounded-2xl border border-border bg-white p-6">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <p className="font-semibold text-heading">
-                            Order Summary
+            {isInStock && (
+                <section className="rounded-2xl border border-border bg-white p-6">
+
+                    <div className="flex items-center justify-between">
+
+                        <div>
+                            <p className="font-semibold text-heading">
+                                Order Summary
+                            </p>
+
+                            <p className="mt-1 text-sm text-body">
+                                {quantity} × {product.name}
+                            </p>
+                        </div>
+
+                        <p className="text-xl font-bold text-brand">
+                            Rs. {(sellingPrice * quantity).toLocaleString("en-IN")}
                         </p>
 
-                        <p className="mt-1 text-sm text-body">
-                            {quantity} × {product.name}
-                        </p>
                     </div>
 
-                    <p className="text-xl font-bold text-brand">
-                        Rs. {(product.price * quantity).toLocaleString("en-IN")}
-                    </p>
-                </div>
-            </section>
+                </section>
+            )}
 
         </div>
     );
