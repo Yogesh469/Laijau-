@@ -15,9 +15,12 @@ import {
 } from "lucide-react";
 
 import { GetSingleProduct } from "../../Services/ProductAPI";
-import { AddToCart } from "../../Services/CartAPI";
+import { useDispatch } from "react-redux";
+import { setCart } from "../../redux/Features/Cart/cartSlice.js";
+import { GetCart, AddToCart } from "../../Services/CartAPI";
 
 const ProductDetails = () => {
+    const dispatch = useDispatch();
 
     const { id } = useParams();
 
@@ -54,7 +57,7 @@ const ProductDetails = () => {
                     error.response?.status === 404
                         ? "Product not found."
                         : error.response?.data?.message ||
-                          "Unable to load product. Please try again."
+                        "Unable to load product. Please try again."
                 );
 
             } finally {
@@ -168,25 +171,31 @@ const ProductDetails = () => {
         }
     };
 
-    // Add product to cart
+
     const handleAddToCart = async () => {
         try {
             setAddingToCart(true);
             setCartMessage("");
             setCartError("");
 
-            const data = await AddToCart(product._id, quantity);
+            // Add product to backend cart
+            await AddToCart(product._id, quantity);
 
-            setCartMessage(
-                data.message || "Product added to cart successfully!"
-            );
+            // Get updated cart
+            const data = await GetCart();
+
+            // Update Redux cart
+            dispatch(setCart(data.cart?.items || []));
+
+            setCartMessage("Product added to cart successfully!");
+            setQuantity(1);
 
         } catch (error) {
             console.error("Add to cart error:", error);
 
             setCartError(
                 error.response?.data?.message ||
-                "Unable to add product to cart. Please try again."
+                "Failed to add product to cart."
             );
 
         } finally {
@@ -292,9 +301,8 @@ const ProductDetails = () => {
                             className={isInStock ? "text-green-600" : "text-red-500"}
                         />
 
-                        <span className={`text-sm font-semibold ${
-                            isInStock ? "text-green-700" : "text-red-600"
-                        }`}>
+                        <span className={`text-sm font-semibold ${isInStock ? "text-green-700" : "text-red-600"
+                            }`}>
                             {isInStock
                                 ? `${product.stock} items available`
                                 : "Currently out of stock"}

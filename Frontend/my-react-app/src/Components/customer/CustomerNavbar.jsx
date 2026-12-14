@@ -14,6 +14,13 @@ const CustomerNavbar = () => {
     // Get logged-in user from Redux
     const user = useSelector((state) => state.auth.user)
     console.log(user)
+const cartItems = useSelector((state) => state.cart.items)
+
+const cartCount = cartItems.reduce(
+    (total, item) => total + (item.quantity || 0),
+    0
+);
+
 
     return (
         <header className="sticky top-0 z-40 border-b border-border bg-white">
@@ -56,11 +63,14 @@ const CustomerNavbar = () => {
                 {/* Actions */}
                 <div className="flex items-center gap-2 sm:gap-4">
 
-                    <Link
-                        to="/customer/cart"
-                        className="relative flex h-11 w-11 items-center justify-center rounded-xl text-heading transition hover:bg-background"
-                    >
+                    <Link to="/customer/cart" className="relative">
                         <ShoppingCart size={23} />
+
+                        {cartCount > 0 && (
+                            <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-xs font-bold text-heading">
+                                {cartCount}
+                            </span>
+                        )}
                     </Link>
 
                     {/* Profile */}

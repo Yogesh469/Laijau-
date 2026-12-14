@@ -2,8 +2,30 @@ import { Outlet } from "react-router";
 import CustomerNavbar from "../Components/customer/CustomerNavbar";
 import CustomerSidebar from "../Components/customer/CustomerSidebar";
 import CustomerBottomNav from "../Components/customer/CustomerBottomNav";
+import { useEffect } from "react";
+import { useDispatch } from "react-redux";
+import { GetCart } from "../Services/CartAPI";
+import { setCart } from "../redux/Features/Cart/cartSlice.js";
+
 
 const CustomerLayout = () => {
+
+    const dispatch = useDispatch();
+
+    useEffect(() => {
+        const fetchCart = async () => {
+            try {
+                const data = await GetCart();
+
+                dispatch(setCart(data.cart?.items || []));
+
+            } catch (error) {
+                console.error("Cart fetching error:", error);
+            }
+        };
+
+        fetchCart();
+    }, [dispatch]);
     return (
         <div className="min-h-screen bg-background">
 
@@ -20,6 +42,7 @@ const CustomerLayout = () => {
             </div>
 
             <CustomerBottomNav />
+            
 
         </div>
     );
