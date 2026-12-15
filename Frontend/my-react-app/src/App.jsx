@@ -16,6 +16,7 @@ import ProductDetails from "./pages/Customer/ProductDetails";
 import Orders from "./pages/Customer/Orders";
 import Profile from "./pages/Customer/Profile";
 import Cart from "./pages/Customer/Cart";
+import OrderDetails from "./pages/Customer/OrderDetails";
 
 // Temporary page until we build the actual page
 const ComingSoon = ({ title }) => {
@@ -57,6 +58,8 @@ const App = () => {
                     <Route path="products/:id" element={<ProductDetails />} />
 
                     <Route path="cart" element={<Cart />} />
+
+                    <Route path="orders/:orderId" element={<OrderDetails />} />
 
 
                     <Route

@@ -11,16 +11,19 @@ import {
 
 const CustomerNavbar = () => {
 
-    // Get logged-in user from Redux
-    const user = useSelector((state) => state.auth.user)
-    console.log(user)
-const cartItems = useSelector((state) => state.cart.items)
+    // Get logged-in user
+    const user = useSelector((state) => state.auth.user);
 
-const cartCount = cartItems.reduce(
-    (total, item) => total + (item.quantity || 0),
-    0
-);
+    // Get cart items
+    const cartItems = useSelector(
+        (state) => state.cart.items || []
+    );
 
+    // Calculate total cart quantity
+    const cartCount = cartItems.reduce(
+        (total, item) => total + (item.quantity || 0),
+        0
+    );
 
     return (
         <header className="sticky top-0 z-40 border-b border-border bg-white">
@@ -63,6 +66,7 @@ const cartCount = cartItems.reduce(
                 {/* Actions */}
                 <div className="flex items-center gap-2 sm:gap-4">
 
+                    {/* Cart */}
                     <Link to="/customer/cart" className="relative">
                         <ShoppingCart size={23} />
 

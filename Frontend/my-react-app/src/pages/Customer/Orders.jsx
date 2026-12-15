@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     Package,
     Truck,
@@ -7,50 +7,66 @@ import {
     Clock,
     XCircle,
     ArrowUpRight,
-    ShoppingBag
+    ShoppingBag,
+    RefreshCw
 } from "lucide-react";
 
-const Orders = () => {
-    const [activeFilter, setActiveFilter] = useState("All");
+import { GetMyOrders } from "../../Services/OrderAPI";
+import { useNavigate } from "react-router";
 
-    const orders = [
-        {
-            id: "SWF-1001",
-            date: "Dec 10, 2026",
-            items: 3,
-            total: 1250,
-            status: "Delivered",
-            products: ["Fresh Red Apples", "Fresh Strawberries", "Milk"],
-            image: "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=300"
-        },
-        {
-            id: "SWF-1002",
-            date: "Dec 11, 2026",
-            items: 2,
-            total: 3499,
-            status: "On the Way",
-            products: ["Wireless Headphones", "Phone Case"],
-            image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300"
-        },
-        {
-            id: "SWF-1003",
-            date: "Dec 09, 2026",
-            items: 1,
-            total: 799,
-            status: "Processing",
-            products: ["Skincare Essentials"],
-            image: "https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=300"
-        },
-        {
-            id: "SWF-1004",
-            date: "Dec 07, 2026",
-            items: 2,
-            total: 1899,
-            status: "Cancelled",
-            products: ["Casual Sneakers", "Socks"],
-            image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=300"
+const Orders = () => {
+    const nav=useNavigate()
+    const [activeFilter, setActiveFilter] = useState("All");
+    const [orders, setOrders] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    // Fetch customer orders
+    const fetchOrders = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const data = await GetMyOrders();
+
+            setOrders(data.orders || []);
+        } catch (error) {
+            console.error("Fetch orders error:", error);
+
+            setError(
+                error.response?.data?.message ||
+                "Failed to load your orders. Please try again."
+            );
+        } finally {
+            setLoading(false);
         }
-    ];
+    };
+
+    useEffect(() => {
+        fetchOrders();
+    }, []);
+
+    // Convert backend status into UI status
+    const getDisplayStatus = (status) => {
+        switch (status) {
+            case "pending":
+            case "confirmed":
+            case "processing":
+                return "Processing";
+
+            case "out_for_delivery":
+                return "On the Way";
+
+            case "delivered":
+                return "Delivered";
+
+            case "cancelled":
+                return "Cancelled";
+
+            default:
+                return status;
+        }
+    };
 
     const filters = [
         "All",
@@ -61,7 +77,12 @@ const Orders = () => {
     ];
 
     const filteredOrders = orders.filter((order) => {
-        return activeFilter === "All" || order.status === activeFilter;
+        const displayStatus = getDisplayStatus(order.orderStatus);
+
+        return (
+            activeFilter === "All" ||
+            displayStatus === activeFilter
+        );
     });
 
     const getStatusStyle = (status) => {
@@ -101,6 +122,38 @@ const Orders = () => {
                 return <Package size={16} />;
         }
     };
+
+    // Format order date
+    const formatDate = (date) => {
+        if (!date) return "Date unavailable";
+
+        return new Date(date).toLocaleDateString("en-NP", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        });
+    };
+
+    // Count total product quantities
+    const getTotalItems = (order) => {
+        return order.items?.reduce(
+            (total, item) => total + item.quantity,
+            0
+        ) || 0;
+    };
+
+    // Summary counts
+    const processingCount = orders.filter(
+        order => getDisplayStatus(order.orderStatus) === "Processing"
+    ).length;
+
+    const onTheWayCount = orders.filter(
+        order => getDisplayStatus(order.orderStatus) === "On the Way"
+    ).length;
+
+    const deliveredCount = orders.filter(
+        order => getDisplayStatus(order.orderStatus) === "Delivered"
+    ).length;
 
     return (
         <div className="mx-auto max-w-7xl space-y-8">
@@ -147,7 +200,7 @@ const Orders = () => {
                     </div>
 
                     <h2 className="mt-4 text-3xl font-bold text-heading">
-                        {orders.filter(order => order.status === "Processing").length}
+                        {processingCount}
                     </h2>
                 </div>
 
@@ -161,7 +214,7 @@ const Orders = () => {
                     </div>
 
                     <h2 className="mt-4 text-3xl font-bold text-heading">
-                        {orders.filter(order => order.status === "On the Way").length}
+                        {onTheWayCount}
                     </h2>
                 </div>
 
@@ -175,7 +228,7 @@ const Orders = () => {
                     </div>
 
                     <h2 className="mt-4 text-3xl font-bold text-heading">
-                        {orders.filter(order => order.status === "Delivered").length}
+                        {deliveredCount}
                     </h2>
                 </div>
 
@@ -214,94 +267,154 @@ const Orders = () => {
             {/* Orders List */}
             <section className="space-y-5">
 
-                {filteredOrders.map((order) => (
-                    <div
-                        key={order.id}
-                        className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition hover:shadow-md"
-                    >
-                        {/* Order Header */}
-                        <div className="flex flex-col justify-between gap-4 border-b border-border p-5 sm:flex-row sm:items-center">
+                {/* Loading State */}
+                {loading && (
+                    <div className="rounded-2xl border border-border bg-white py-16 text-center">
+                        <RefreshCw
+                            size={32}
+                            className="mx-auto animate-spin text-brand"
+                        />
 
-                            <div>
-                                <p className="text-xs font-medium text-body">
-                                    ORDER ID
-                                </p>
+                        <p className="mt-4 text-sm text-body">
+                            Loading your orders...
+                        </p>
+                    </div>
+                )}
 
-                                <h3 className="mt-1 font-bold text-heading">
-                                    {order.id}
-                                </h3>
-                            </div>
+                {/* Error State */}
+                {!loading && error && (
+                    <div className="rounded-2xl border border-red-200 bg-white py-12 text-center">
+                        <XCircle
+                            size={38}
+                            className="mx-auto text-red-500"
+                        />
 
-                            <div>
-                                <p className="text-xs font-medium text-body">
-                                    ORDER DATE
-                                </p>
+                        <h3 className="mt-4 text-lg font-bold text-heading">
+                            Unable to Load Orders
+                        </h3>
 
-                                <p className="mt-1 text-sm font-semibold text-heading">
-                                    {order.date}
-                                </p>
-                            </div>
+                        <p className="mt-2 text-sm text-body">
+                            {error}
+                        </p>
 
-                            <div>
-                                <p className="text-xs font-medium text-body">
-                                    TOTAL AMOUNT
-                                </p>
+                        <button
+                            type="button"
+                            onClick={fetchOrders}
+                            className="mt-5 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white hover:opacity-90"
+                        >
+                            Try Again
+                        </button>
+                    </div>
+                )}
 
-                                <p className="mt-1 text-lg font-bold text-brand">
-                                    Rs. {order.total.toLocaleString("en-IN")}
-                                </p>
-                            </div>
+                {/* Actual Orders */}
+                {!loading && !error && filteredOrders.map((order) => {
+                    const status = getDisplayStatus(order.orderStatus);
+                    const firstItem = order.items?.[0];
 
-                            <span className={`flex w-fit items-center gap-2 rounded-full px-4 py-2 text-xs font-bold ${getStatusStyle(order.status)}`}>
-                                {getStatusIcon(order.status)}
-                                {order.status}
-                            </span>
+                    const productImage =
+                        typeof firstItem?.image === "string"
+                            ? firstItem.image
+                            : firstItem?.image?.[0];
 
-                        </div>
+                    return (
+                        <div
+                            key={order._id}
+                            className="overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition hover:shadow-md"
+                        >
+                            {/* Order Header */}
+                            <div className="flex flex-col justify-between gap-4 border-b border-border p-5 sm:flex-row sm:items-center">
 
-                        {/* Order Body */}
-                        <div className="flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center">
+                                <div>
+                                    <p className="text-xs font-medium text-body">
+                                        ORDER ID
+                                    </p>
 
-                            <div className="flex items-center gap-4">
-                                <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-gray-100">
-                                    <img
-                                        src={order.image}
-                                        alt={order.products[0]}
-                                        className="h-full w-full object-cover"
-                                    />
+                                    <h3 className="mt-1 font-bold text-heading">
+                                        {order._id}
+                                    </h3>
                                 </div>
 
                                 <div>
-                                    <h4 className="font-bold text-heading">
-                                        {order.products[0]}
-                                    </h4>
-
-                                    <p className="mt-1 text-sm text-body">
-                                        {order.items} items in this order
+                                    <p className="text-xs font-medium text-body">
+                                        ORDER DATE
                                     </p>
 
-                                    {order.products.length > 1 && (
-                                        <p className="mt-1 text-xs text-body">
-                                            + {order.products.length - 1} more products
-                                        </p>
-                                    )}
+                                    <p className="mt-1 text-sm font-semibold text-heading">
+                                        {formatDate(order.createdAt)}
+                                    </p>
                                 </div>
+
+                                <div>
+                                    <p className="text-xs font-medium text-body">
+                                        TOTAL AMOUNT
+                                    </p>
+
+                                    <p className="mt-1 text-lg font-bold text-brand">
+                                        Rs. {Number(order.totalAmount || 0).toLocaleString("en-IN")}
+                                    </p>
+                                </div>
+
+                                <span className={`flex w-fit items-center gap-2 rounded-full px-4 py-2 text-xs font-bold ${getStatusStyle(status)}`}>
+                                    {getStatusIcon(status)}
+                                    {status}
+                                </span>
+
                             </div>
 
-                            <button
-                                type="button"
-                                className="flex items-center justify-center gap-2 rounded-xl border border-border px-5 py-3 text-sm font-semibold text-brand transition hover:bg-brand hover:text-white"
-                            >
-                                View Details
-                                <ArrowUpRight size={17} />
-                            </button>
+                            {/* Order Body */}
+                            <div className="flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center">
 
+                                <div className="flex items-center gap-4">
+
+                                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-100">
+                                        {productImage ? (
+                                            <img
+                                                src={productImage}
+                                                alt={firstItem?.name || "Product"}
+                                                className="h-full w-full object-cover"
+                                            />
+                                        ) : (
+                                            <Package
+                                                size={30}
+                                                className="text-gray-400"
+                                            />
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        <h4 className="font-bold text-heading">
+                                            {firstItem?.name || "Order"}
+                                        </h4>
+
+                                        <p className="mt-1 text-sm text-body">
+                                            {getTotalItems(order)} items in this order
+                                        </p>
+
+                                        {order.items?.length > 1 && (
+                                            <p className="mt-1 text-xs text-body">
+                                                + {order.items.length - 1} more products
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    className="flex items-center justify-center gap-2 rounded-xl border border-border px-5 py-3 text-sm font-semibold text-brand transition hover:bg-brand hover:text-white"
+                                    onClick={()=>nav(`/customer/orders/${order._id}`)}
+                                >
+                                    View Details
+                                    <ArrowUpRight size={17} />
+                                </button>
+
+                            </div>
                         </div>
-                    </div>
-                ))}
+                    );
+                })}
 
                 {/* Empty State */}
-                {filteredOrders.length === 0 && (
+                {!loading && !error && filteredOrders.length === 0 && (
                     <div className="rounded-2xl border border-border bg-white py-16 text-center">
                         <ShoppingBag
                             size={42}
@@ -313,7 +426,9 @@ const Orders = () => {
                         </h3>
 
                         <p className="mt-2 text-sm text-body">
-                            There are no orders in this category yet.
+                            {orders.length === 0
+                                ? "You haven't placed any orders yet."
+                                : "There are no orders in this category yet."}
                         </p>
                     </div>
                 )}

@@ -26,6 +26,7 @@ import { setCart } from "../../redux/Features/Cart/cartSlice.js";
 
 const Cart = () => {
     const dispatch = useDispatch();
+    
 
     const cartItems = useSelector((state) => state.cart.items);
 

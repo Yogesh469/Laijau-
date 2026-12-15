@@ -39,7 +39,7 @@ const CustomerSidebar = () => {
     ];
 
     return (
-        <aside className="hidden w-64 shrink-0 border-r border-border bg-white lg:block">
+        <aside className="hidden w-64 shrink-0 border-r border-border bg-white lg:block ">
 
             <div className="sticky top-20 p-5">
 
