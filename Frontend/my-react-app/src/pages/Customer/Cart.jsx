@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 
 import {
@@ -25,6 +25,7 @@ import {
 import { setCart } from "../../redux/Features/Cart/cartSlice.js";
 
 const Cart = () => {
+    const nav=useNavigate()
     const dispatch = useDispatch();
     
 
@@ -446,8 +447,8 @@ const Cart = () => {
                     {/* Checkout */}
                     <button
                         type="button"
-                        disabled
-                        className="mt-7 flex h-13 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-gray-300 font-bold text-gray-600"
+                        className="mt-7 flex h-13 w-full  items-center justify-center gap-2 rounded-xl bg-[#174C38] font-bold text-white"
+                       onClick={() => nav("/customer/checkout")}
                     >
                         Proceed to Checkout
                         <ArrowRight size={18} />
