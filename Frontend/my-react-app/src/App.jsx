@@ -18,6 +18,7 @@ import Profile from "./pages/Customer/Profile";
 import Cart from "./pages/Customer/Cart";
 import OrderDetails from "./pages/Customer/OrderDetails";
 import Checkout from "./pages/Customer/Checkout";
+import VerifyEmail from "./pages/Auth/VerifyEmail";
 
 // Temporary page until we build the actual page
 const ComingSoon = ({ title }) => {
@@ -43,6 +44,7 @@ const App = () => {
                 <Route element={<AuthLayout />}>
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
+                    <Route path="/verify-email" element={<VerifyEmail />} />
                 </Route>
             </Route>
 

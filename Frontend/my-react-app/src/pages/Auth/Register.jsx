@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Formik, Form, Field } from "formik";
 import * as Yup from "yup";
 import {
@@ -46,6 +46,8 @@ const Register = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+    const navigate = useNavigate();
+
     const handleRegister = async (values, { setSubmitting, setStatus, resetForm }) => {
         try {
             setStatus(null);
@@ -60,6 +62,11 @@ const Register = () => {
             });
 
             resetForm();
+
+            // Redirect to login after successful registration
+            setTimeout(() => {
+                navigate("/login");
+            }, 1500);
 
         } catch (error) {
             setStatus({

@@ -2,6 +2,10 @@
 import User from "../models/UserSchema.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { SendEmail } from "../config/email.js"
+import crypto from "crypto";
+
+
 
 export const RegisterUser = async (req, res) => {
     try {
@@ -23,7 +27,7 @@ export const RegisterUser = async (req, res) => {
             });
         }
 
-        // Check whether user already exists
+        // Check existing user
         const existingUser = await User.findOne({
             $or: [
                 { email: email.toLowerCase().trim() },
@@ -38,21 +42,77 @@ export const RegisterUser = async (req, res) => {
             });
         }
 
+        // Generate verification token
+        const verificationToken = crypto.randomBytes(32).toString("hex");
+
+        // Hash verification token
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(verificationToken)
+            .digest("hex");
+
         // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Create new customer
+        // Create customer
         const newUser = await User.create({
             name,
-            email,
-            phone,
+            email: email.toLowerCase().trim(),
+            phone: phone.trim(),
             password: hashedPassword,
-            role: "customer"
+            role: "customer",
+            isEmailVerified: false,
+            emailVerificationToken: hashedToken,
+            emailVerificationExpires: Date.now() + 15 * 60 * 1000
         });
+
+        // Create verification link
+        const verificationLink =
+            `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+
+        // Send verification email
+        try {
+            await SendEmail({
+                to: newUser.email,
+                subject: "Verify Your Swift Account",
+                html: `
+                    <div style="font-family: Arial, sans-serif; padding: 20px;">
+                        <h1 style="color: #174C38;">
+                            Welcome to Swift, ${newUser.name}!
+                        </h1>
+
+                        <p>
+                            Thank you for joining Swift.
+                            Please verify your email address to activate your account.
+                        </p>
+
+                        <a href="${verificationLink}"
+                           style="
+                               display: inline-block;
+                               background: #174C38;
+                               color: white;
+                               padding: 12px 24px;
+                               text-decoration: none;
+                               border-radius: 8px;
+                           ">
+                            Verify Email
+                        </a>
+
+                        <p>This link expires in 15 minutes.</p>
+
+                        <p>If you did not create this account, please ignore this email.</p>
+
+                        <p>Team Swift</p>
+                    </div>
+                `
+            });
+        } catch (emailError) {
+            console.error("Verification email failed:", emailError.message);
+        }
 
         return res.status(201).json({
             success: true,
-            message: "Registration successful",
+            message: "Registration successful. Please check your email to verify your account.",
             user: {
                 id: newUser._id,
                 name: newUser.name,
@@ -71,6 +131,63 @@ export const RegisterUser = async (req, res) => {
         });
     }
 };
+
+
+
+
+export const VerifyEmail = async (req, res) => {
+    try {
+        const { token } = req.body;
+
+        if (!token) {
+            return res.status(400).json({
+                success: false,
+                message: "Verification token is required"
+            });
+        }
+
+        // Hash received token
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
+
+        // Find user with valid token
+        const user = await User.findOne({
+            emailVerificationToken: hashedToken,
+            emailVerificationExpires: { $gt: Date.now() }
+        });
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or expired verification link"
+            });
+        }
+
+        // Verify email
+        user.isEmailVerified = true;
+        user.emailVerificationToken = null;
+        user.emailVerificationExpires = null;
+
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Email verified successfully. You can now log in."
+        });
+
+    } catch (error) {
+        console.error("Email verification error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+
 
 
 
@@ -98,7 +215,7 @@ export const LoginUser = async (req, res) => {
             });
         }
 
-        // Compare entered password with hashed password
+        // Compare password
         const isPasswordValid = await bcrypt.compare(
             password,
             user.password
@@ -111,12 +228,20 @@ export const LoginUser = async (req, res) => {
             });
         }
 
+        // Check email verification
+        if (!user.isEmailVerified) {
+            return res.status(403).json({
+                success: false,
+                message: "Please verify your email before logging in."
+            });
+        }
+
         // Check JWT secret
         if (!process.env.JWT_SECRET) {
             throw new Error("JWT_SECRET is missing");
         }
 
-        // Generate JWT token
+        // Generate JWT
         const token = jwt.sign(
             {
                 id: user._id,
@@ -128,7 +253,7 @@ export const LoginUser = async (req, res) => {
             }
         );
 
-        // Set HTTP-only cookie for development and production
+        // Set authentication cookie
         res.cookie("swift_token", token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
@@ -137,7 +262,6 @@ export const LoginUser = async (req, res) => {
             path: "/"
         });
 
-        // Send successful response
         return res.status(200).json({
             success: true,
             message: "Login successful",
