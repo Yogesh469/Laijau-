@@ -23,7 +23,9 @@ import {
     LogOut,
     CalendarDays,
     CheckCircle2,
-    Camera
+    Camera,
+    Eye,
+    EyeOff
 } from "lucide-react";
 
 const ProfileSchema = Yup.object({
@@ -48,6 +50,19 @@ const ProfileSchema = Yup.object({
         .required("Delivery address is required")
 });
 
+const PasswordSchema = Yup.object({
+    currentPassword: Yup.string()
+        .required("Current password is required"),
+
+    newPassword: Yup.string()
+        .min(8, "Password must be at least 8 characters")
+        .required("New password is required"),
+
+    confirmPassword: Yup.string()
+        .oneOf([Yup.ref("newPassword")], "Passwords do not match")
+        .required("Please confirm your new password")
+});
+
 const Profile = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -56,6 +71,14 @@ const Profile = () => {
     const [profile, setProfile] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [showChangePassword, setShowChangePassword] = useState(false);
+
+    const [showPasswords, setShowPasswords] = useState({
+        current: false,
+        new: false,
+        confirm: false
+    });
+
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
@@ -64,7 +87,6 @@ const Profile = () => {
         const fetchProfile = async () => {
             try {
                 const response = await API.get("/auth/profile");
-
                 setProfile(response.data.user);
 
             } catch (error) {
@@ -88,10 +110,7 @@ const Profile = () => {
             setError("");
             setSuccess("");
 
-            const response = await API.put(
-                "/auth/profile",
-                values
-            );
+            const response = await API.put("/auth/profile", values);
 
             setProfile(response.data.user);
             setIsEditing(false);
@@ -107,6 +126,37 @@ const Profile = () => {
         }
     };
 
+    // Change customer password
+    const handleChangePassword = async (values, { resetForm }) => {
+        try {
+            setError("");
+            setSuccess("");
+
+            const response = await API.put("/auth/change-password", {
+                currentPassword: values.currentPassword,
+                newPassword: values.newPassword
+            });
+
+            setSuccess(response.data.message);
+            setShowChangePassword(false);
+            setShowPasswords({
+                current: false,
+                new: false,
+                confirm: false
+            });
+
+            resetForm();
+
+        } catch (error) {
+            console.error("Change password error:", error);
+
+            setError(
+                error.response?.data?.message ||
+                "Unable to change password"
+            );
+        }
+    };
+
     // Logout customer
     const handleLogout = async () => {
         try {
@@ -115,10 +165,7 @@ const Profile = () => {
 
             await API.post("/auth/logout");
 
-            // Clear Redux authentication state
             dispatch(removeUser());
-
-            // Redirect to login page
             navigate("/login", { replace: true });
 
         } catch (error) {
@@ -499,13 +546,178 @@ const Profile = () => {
                                 </div>
                             </div>
 
-                            <button
-                                type="button"
-                                className="flex w-full items-center justify-between rounded-xl border border-border px-4 py-3 text-sm font-semibold text-heading transition hover:border-brand hover:bg-background"
-                            >
-                                Change Password
-                                <Pencil size={16} />
-                            </button>
+                            {!showChangePassword ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSuccess("");
+                                        setError("");
+                                        setShowChangePassword(true);
+                                    }}
+                                    className="flex w-full items-center justify-between rounded-xl border border-border px-4 py-3 text-sm font-semibold text-heading transition hover:border-brand hover:bg-background"
+                                >
+                                    Change Password
+                                    <Pencil size={16} />
+                                </button>
+                            ) : (
+                                <Formik
+                                    initialValues={{
+                                        currentPassword: "",
+                                        newPassword: "",
+                                        confirmPassword: ""
+                                    }}
+                                    validationSchema={PasswordSchema}
+                                    onSubmit={handleChangePassword}
+                                >
+                                    {({
+                                        errors,
+                                        touched,
+                                        isSubmitting
+                                    }) => (
+                                        <Form className="space-y-4">
+
+                                            {/* Current Password */}
+                                            <div>
+                                                <label className="mb-2 block text-sm font-semibold text-heading">
+                                                    Current Password
+                                                </label>
+
+                                                <div className="relative">
+                                                    <Field
+                                                        type={showPasswords.current ? "text" : "password"}
+                                                        name="currentPassword"
+                                                        placeholder="Enter current password"
+                                                        className="w-full rounded-xl border border-border bg-background px-4 py-3 pr-11 text-sm text-heading outline-none focus:border-brand"
+                                                    />
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowPasswords({
+                                                            ...showPasswords,
+                                                            current: !showPasswords.current
+                                                        })}
+                                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-body"
+                                                    >
+                                                        {showPasswords.current
+                                                            ? <EyeOff size={18} />
+                                                            : <Eye size={18} />
+                                                        }
+                                                    </button>
+                                                </div>
+
+                                                {touched.currentPassword && errors.currentPassword && (
+                                                    <p className="mt-1 text-xs text-red-500">
+                                                        {errors.currentPassword}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* New Password */}
+                                            <div>
+                                                <label className="mb-2 block text-sm font-semibold text-heading">
+                                                    New Password
+                                                </label>
+
+                                                <div className="relative">
+                                                    <Field
+                                                        type={showPasswords.new ? "text" : "password"}
+                                                        name="newPassword"
+                                                        placeholder="Enter new password"
+                                                        className="w-full rounded-xl border border-border bg-background px-4 py-3 pr-11 text-sm text-heading outline-none focus:border-brand"
+                                                    />
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowPasswords({
+                                                            ...showPasswords,
+                                                            new: !showPasswords.new
+                                                        })}
+                                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-body"
+                                                    >
+                                                        {showPasswords.new
+                                                            ? <EyeOff size={18} />
+                                                            : <Eye size={18} />
+                                                        }
+                                                    </button>
+                                                </div>
+
+                                                {touched.newPassword && errors.newPassword && (
+                                                    <p className="mt-1 text-xs text-red-500">
+                                                        {errors.newPassword}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* Confirm New Password */}
+                                            <div>
+                                                <label className="mb-2 block text-sm font-semibold text-heading">
+                                                    Confirm New Password
+                                                </label>
+
+                                                <div className="relative">
+                                                    <Field
+                                                        type={showPasswords.confirm ? "text" : "password"}
+                                                        name="confirmPassword"
+                                                        placeholder="Confirm new password"
+                                                        className="w-full rounded-xl border border-border bg-background px-4 py-3 pr-11 text-sm text-heading outline-none focus:border-brand"
+                                                    />
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowPasswords({
+                                                            ...showPasswords,
+                                                            confirm: !showPasswords.confirm
+                                                        })}
+                                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-body"
+                                                    >
+                                                        {showPasswords.confirm
+                                                            ? <EyeOff size={18} />
+                                                            : <Eye size={18} />
+                                                        }
+                                                    </button>
+                                                </div>
+
+                                                {touched.confirmPassword && errors.confirmPassword && (
+                                                    <p className="mt-1 text-xs text-red-500">
+                                                        {errors.confirmPassword}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* Form Actions */}
+                                            <div className="flex flex-wrap gap-2 pt-2">
+
+                                                <button
+                                                    type="submit"
+                                                    disabled={isSubmitting}
+                                                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-light disabled:opacity-60"
+                                                >
+                                                    <Save size={16} />
+                                                    {isSubmitting ? "Updating..." : "Update Password"}
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setShowChangePassword(false);
+                                                        setShowPasswords({
+                                                            current: false,
+                                                            new: false,
+                                                            confirm: false
+                                                        });
+                                                        setError("");
+                                                    }}
+                                                    className="flex items-center justify-center rounded-xl border border-border px-4 py-3 text-sm font-semibold text-body transition hover:bg-background"
+                                                >
+                                                    <X size={17} />
+                                                </button>
+
+                                            </div>
+
+                                        </Form>
+                                    )}
+                                </Formik>
+                            )}
                         </div>
 
                     </div>

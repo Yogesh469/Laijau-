@@ -61,6 +61,16 @@ const UserSchema = new mongoose.Schema(
         emailVerificationExpires: {
             type: Date,
             default: null
+        },
+        // Password reset
+        resetPasswordToken: {
+            type: String,
+            default: null
+        },
+
+        resetPasswordExpires: {
+            type: Date,
+            default: null
         }
     },
     {

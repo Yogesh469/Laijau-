@@ -332,6 +332,165 @@ export const VerifyToken = async (req, res) => {
 };
 
 
+export const ForgotPassword = async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: "Email is required"
+            });
+        }
+
+        const user = await User.findOne({
+            email: email.toLowerCase().trim()
+        });
+
+        // Use a generic response to avoid revealing registered emails
+        if (!user) {
+            return res.status(200).json({
+                success: true,
+                message: "If your email is registered, you will receive a password reset link."
+            });
+        }
+
+        // Generate reset token
+        const resetToken = crypto.randomBytes(32).toString("hex");
+
+        // Hash reset token
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(resetToken)
+            .digest("hex");
+
+        // Save token and expiry
+        user.resetPasswordToken = hashedToken;
+        user.resetPasswordExpires = Date.now() + 15 * 60 * 1000;
+
+        await user.save();
+
+        // Create reset link
+        const resetLink =
+            `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+
+        // Send reset email
+        try {
+            await SendEmail({
+                to: user.email,
+                subject: "Reset Your Swift Password",
+                html: `
+                    <div style="font-family: Arial, sans-serif; padding: 20px;">
+                        <h1 style="color: #174C38;">
+                            Password Reset Request
+                        </h1>
+
+                        <p>
+                            We received a request to reset your Swift account password.
+                        </p>
+
+                        <a href="${resetLink}"
+                           style="
+                               display: inline-block;
+                               background: #174C38;
+                               color: white;
+                               padding: 12px 24px;
+                               text-decoration: none;
+                               border-radius: 8px;
+                           ">
+                            Reset Password
+                        </a>
+
+                        <p>This link expires in 15 minutes.</p>
+
+                        <p>If you did not request this, please ignore this email.</p>
+
+                        <p>Team Swift</p>
+                    </div>
+                `
+            });
+        } catch (emailError) {
+            user.resetPasswordToken = null;
+            user.resetPasswordExpires = null;
+            await user.save();
+
+            throw emailError;
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "If your email is registered, you will receive a password reset link."
+        });
+
+    } catch (error) {
+        console.error("Forgot password error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to process password reset request."
+        });
+    }
+};
+
+
+export const ResetPassword = async (req, res) => {
+    try {
+        const { token, newPassword } = req.body;
+
+        if (!token || !newPassword) {
+            return res.status(400).json({
+                success: false,
+                message: "Token and new password are required."
+            });
+        }
+
+        if (newPassword.length < 8) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must be at least 8 characters."
+            });
+        }
+
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
+
+        const user = await User.findOne({
+            resetPasswordToken: hashedToken,
+            resetPasswordExpires: { $gt: Date.now() }
+        });
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or expired reset link."
+            });
+        }
+
+        user.password = await bcrypt.hash(newPassword, 10);
+        user.resetPasswordToken = null;
+        user.resetPasswordExpires = null;
+
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Password reset successfully. You can now log in."
+        });
+
+    } catch (error) {
+        console.error("Reset password error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to reset password."
+        });
+    }
+};
+
+
+
 export const LogoutUser = async (req, res) => {
     try {
         res.clearCookie("swift_token", {
