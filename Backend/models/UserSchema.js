@@ -1,6 +1,70 @@
 
 import mongoose from "mongoose";
 
+// Saved Address Schema
+const AddressSchema = new mongoose.Schema({
+    label: {
+        type: String,
+        enum: ["Home", "Office", "Other"],
+        default: "Home"
+    },
+
+    fullName: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    phone: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+province: {
+    type: String,
+    required: true,
+    enum: [
+        "Koshi",
+        "Madhesh",
+        "Bagmati",
+        "Gandaki",
+        "Lumbini",
+        "Karnali",
+        "Sudurpashchim"
+    ]
+},
+
+    district: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    city: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    street: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    landmark: {
+        type: String,
+        default: "",
+        trim: true
+    },
+
+    isDefault: {
+        type: Boolean,
+        default: false
+    }
+});
+
 const UserSchema = new mongoose.Schema(
     {
         name: {
@@ -36,10 +100,17 @@ const UserSchema = new mongoose.Schema(
             default: "customer"
         },
 
+        // Existing profile address
         address: {
             type: String,
             trim: true,
             default: ""
+        },
+
+        // Multiple saved delivery addresses
+        addresses: {
+            type: [AddressSchema],
+            default: []
         },
 
         isApproved: {
@@ -62,6 +133,7 @@ const UserSchema = new mongoose.Schema(
             type: Date,
             default: null
         },
+
         // Password reset
         resetPasswordToken: {
             type: String,

@@ -3,10 +3,29 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Formik, Form, Field } from "formik";
 import * as Yup from "yup";
+
 import { GetCart } from "../../Services/CartAPI";
 import { PlaceOrder } from "../../Services/OrderAPI";
+import {
+    GetAddresses,
+    AddAddress
+} from "../../Services/AddressAPI";
+
+const provinces = [
+    "Koshi",
+    "Madhesh",
+    "Bagmati",
+    "Gandaki",
+    "Lumbini",
+    "Karnali",
+    "Sudurpashchim"
+];
 
 const CheckoutSchema = Yup.object({
+    label: Yup.string()
+        .oneOf(["Home", "Office", "Other"])
+        .required("Select address type"),
+
     fullName: Yup.string().required("Full name is required"),
 
     phone: Yup.string()
@@ -16,7 +35,10 @@ const CheckoutSchema = Yup.object({
         )
         .required("Phone number is required"),
 
-    province: Yup.string().required("Province is required"),
+    province: Yup.string()
+        .oneOf(provinces, "Select a valid province")
+        .required("Province is required"),
+
     district: Yup.string().required("District is required"),
     city: Yup.string().required("City is required"),
     street: Yup.string().required("Street address is required"),
@@ -31,15 +53,20 @@ const Checkout = () => {
     const navigate = useNavigate();
 
     const [cartItems, setCartItems] = useState([]);
+    const [addresses, setAddresses] = useState([]);
+    const [selectedAddressId, setSelectedAddressId] = useState("");
+    const [useNewAddress, setUseNewAddress] = useState(true);
+
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [addressError, setAddressError] = useState("");
 
-    // Fetch cart
+    // Fetch cart and saved addresses
     useEffect(() => {
-        const fetchCart = async () => {
+        const fetchCheckoutData = async () => {
             try {
-                const response = await GetCart();
-                setCartItems(response.cart?.items || []);
+                const cartResponse = await GetCart();
+                setCartItems(cartResponse.cart?.items || []);
             } catch (error) {
                 setError(
                     error.response?.data?.message ||
@@ -48,9 +75,39 @@ const Checkout = () => {
             } finally {
                 setLoading(false);
             }
+
+            try {
+                const response = await GetAddresses();
+
+                const savedAddresses =
+                    response.addresses ||
+                    response.data?.addresses ||
+                    [];
+
+                setAddresses(savedAddresses);
+
+                const defaultAddress = savedAddresses.find(
+                    (address) => address.isDefault
+                );
+
+                if (defaultAddress) {
+                    setSelectedAddressId(defaultAddress._id);
+                    setUseNewAddress(false);
+                } else if (savedAddresses.length > 0) {
+                    setSelectedAddressId(savedAddresses[0]._id);
+                    setUseNewAddress(false);
+                } else {
+                    setUseNewAddress(true);
+                }
+            } catch (error) {
+                setAddressError(
+                    "Could not load saved addresses. You can enter a new address."
+                );
+                setUseNewAddress(true);
+            }
         };
 
-        fetchCart();
+        fetchCheckoutData();
     }, []);
 
     // Calculate subtotal
@@ -76,16 +133,72 @@ const Checkout = () => {
         setError("");
 
         try {
-            const orderData = {
-                deliveryAddress: {
+            let deliveryAddress;
+
+            if (useNewAddress) {
+                // Save new address first
+                const addressData = {
+                    label: values.label,
                     fullName: values.fullName.trim(),
                     phone: values.phone.trim(),
-                    province: values.province.trim(),
+                    province: values.province,
                     district: values.district.trim(),
                     city: values.city.trim(),
                     street: values.street.trim(),
                     landmark: values.landmark.trim()
-                },
+                };
+
+                const saveResponse = await AddAddress(addressData);
+
+                const updatedAddresses =
+                    saveResponse.addresses ||
+                    saveResponse.data?.addresses ||
+                    [];
+
+                setAddresses(updatedAddresses);
+
+                const newlySavedAddress =
+                    updatedAddresses[updatedAddresses.length - 1];
+
+                if (newlySavedAddress?._id) {
+                    setSelectedAddressId(newlySavedAddress._id);
+                }
+
+                // Use the entered address for this order
+                deliveryAddress = {
+                    fullName: addressData.fullName,
+                    phone: addressData.phone,
+                    province: addressData.province,
+                    district: addressData.district,
+                    city: addressData.city,
+                    street: addressData.street,
+                    landmark: addressData.landmark
+                };
+            } else {
+                // Use selected saved address
+                const selectedAddress = addresses.find(
+                    (address) => address._id === selectedAddressId
+                );
+
+                if (!selectedAddress) {
+                    setError("Please select a delivery address.");
+                    setSubmitting(false);
+                    return;
+                }
+
+                deliveryAddress = {
+                    fullName: selectedAddress.fullName,
+                    phone: selectedAddress.phone,
+                    province: selectedAddress.province,
+                    district: selectedAddress.district,
+                    city: selectedAddress.city,
+                    street: selectedAddress.street,
+                    landmark: selectedAddress.landmark || ""
+                };
+            }
+
+            const orderData = {
+                deliveryAddress,
                 paymentMethod: values.paymentMethod
             };
 
@@ -99,6 +212,7 @@ const Checkout = () => {
         } catch (error) {
             setError(
                 error.response?.data?.message ||
+                error.message ||
                 "Something went wrong. Please try again."
             );
         } finally {
@@ -144,6 +258,7 @@ const Checkout = () => {
 
             <Formik
                 initialValues={{
+                    label: "Home",
                     fullName: "",
                     phone: "",
                     province: "",
@@ -153,7 +268,15 @@ const Checkout = () => {
                     landmark: "",
                     paymentMethod: "cod"
                 }}
-                validationSchema={CheckoutSchema}
+                validationSchema={
+                    useNewAddress
+                        ? CheckoutSchema
+                        : Yup.object({
+                            paymentMethod: Yup.string()
+                                .oneOf(["cod"])
+                                .required("Select a payment method")
+                        })
+                }
                 onSubmit={handlePlaceOrder}
             >
                 {({ errors, touched, isSubmitting }) => (
@@ -166,144 +289,285 @@ const Checkout = () => {
                                 Delivery Address
                             </h2>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            {addressError && (
+                                <p className="text-sm text-amber-600 mb-4">
+                                    {addressError}
+                                </p>
+                            )}
 
-                                {/* Full Name */}
-                                <div>
-                                    <label className="block text-sm font-medium mb-2">
-                                        Full Name
-                                    </label>
+                            {/* Saved Addresses */}
+                            {addresses.length > 0 && (
+                                <div className="space-y-4 mb-6">
 
-                                    <Field
-                                        name="fullName"
-                                        placeholder="Enter your full name"
-                                        className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
-                                    />
+                                    <h3 className="font-medium text-gray-700">
+                                        Choose a saved address
+                                    </h3>
 
-                                    {errors.fullName && touched.fullName && (
-                                        <p className="text-sm text-red-500 mt-1">
-                                            {errors.fullName}
-                                        </p>
-                                    )}
+                                    {addresses.map((address) => (
+                                        <label
+                                            key={address._id}
+                                            className={`block border rounded-lg p-4 cursor-pointer transition ${
+                                                !useNewAddress &&
+                                                selectedAddressId === address._id
+                                                    ? "border-[#43B581] bg-green-50"
+                                                    : "border-gray-200"
+                                            }`}
+                                        >
+                                            <div className="flex items-start gap-3">
+
+                                                <input
+                                                    type="radio"
+                                                    name="savedAddress"
+                                                    checked={
+                                                        !useNewAddress &&
+                                                        selectedAddressId === address._id
+                                                    }
+                                                    onChange={() => {
+                                                        setSelectedAddressId(address._id);
+                                                        setUseNewAddress(false);
+                                                        setError("");
+                                                    }}
+                                                    className="mt-1 accent-[#174C38]"
+                                                />
+
+                                                <div className="flex-1">
+
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="font-semibold text-gray-800">
+                                                            {address.label}
+                                                        </span>
+
+                                                        {address.isDefault && (
+                                                            <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                                                                Default
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    <p className="text-sm text-gray-700 mt-2">
+                                                        {address.fullName}
+                                                    </p>
+
+                                                    <p className="text-sm text-gray-500">
+                                                        {address.phone}
+                                                    </p>
+
+                                                    <p className="text-sm text-gray-500 mt-1">
+                                                        {address.street}, {address.city},
+                                                        {" "}{address.district}, {address.province}
+                                                    </p>
+
+                                                    {address.landmark && (
+                                                        <p className="text-sm text-gray-500">
+                                                            Landmark: {address.landmark}
+                                                        </p>
+                                                    )}
+
+                                                </div>
+                                            </div>
+                                        </label>
+                                    ))}
+
                                 </div>
+                            )}
 
-                                {/* Phone */}
-                                <div>
-                                    <label className="block text-sm font-medium mb-2">
-                                        Phone Number
-                                    </label>
+                            {/* Add New Address Button */}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setUseNewAddress(true);
+                                    setSelectedAddressId("");
+                                    setError("");
+                                }}
+                                className={`w-full border rounded-lg p-3 font-medium transition ${
+                                    useNewAddress
+                                        ? "border-[#43B581] bg-green-50 text-[#174C38]"
+                                        : "border-gray-300 text-gray-700 hover:border-[#43B581]"
+                                }`}
+                            >
+                                + Add a New Address
+                            </button>
 
-                                    <Field
-                                        name="phone"
-                                        placeholder="98XXXXXXXX"
-                                        className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
-                                    />
+                            {/* New Address Form */}
+                            {useNewAddress && (
+                                <div className="mt-6">
 
-                                    {errors.phone && touched.phone && (
-                                        <p className="text-sm text-red-500 mt-1">
-                                            {errors.phone}
-                                        </p>
-                                    )}
+                                    <h3 className="font-semibold text-gray-800 mb-5">
+                                        Enter Delivery Details
+                                    </h3>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+                                        {/* Address Label */}
+                                        <div>
+                                            <label className="block text-sm font-medium mb-2">
+                                                Address Type
+                                            </label>
+
+                                            <Field
+                                                as="select"
+                                                name="label"
+                                                className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
+                                            >
+                                                <option value="Home">Home</option>
+                                                <option value="Office">Office</option>
+                                                <option value="Other">Other</option>
+                                            </Field>
+                                        </div>
+
+                                        {/* Full Name */}
+                                        <div>
+                                            <label className="block text-sm font-medium mb-2">
+                                                Full Name
+                                            </label>
+
+                                            <Field
+                                                name="fullName"
+                                                placeholder="Enter your full name"
+                                                className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
+                                            />
+
+                                            {errors.fullName && touched.fullName && (
+                                                <p className="text-sm text-red-500 mt-1">
+                                                    {errors.fullName}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Phone */}
+                                        <div>
+                                            <label className="block text-sm font-medium mb-2">
+                                                Phone Number
+                                            </label>
+
+                                            <Field
+                                                name="phone"
+                                                placeholder="98XXXXXXXX"
+                                                className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
+                                            />
+
+                                            {errors.phone && touched.phone && (
+                                                <p className="text-sm text-red-500 mt-1">
+                                                    {errors.phone}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Province */}
+                                        <div>
+                                            <label className="block text-sm font-medium mb-2">
+                                                Province
+                                            </label>
+
+                                            <Field
+                                                as="select"
+                                                name="province"
+                                                className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
+                                            >
+                                                <option value="">Select Province</option>
+
+                                                {provinces.map((province) => (
+                                                    <option key={province} value={province}>
+                                                        {province}
+                                                    </option>
+                                                ))}
+                                            </Field>
+
+                                            {errors.province && touched.province && (
+                                                <p className="text-sm text-red-500 mt-1">
+                                                    {errors.province}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* District */}
+                                        <div>
+                                            <label className="block text-sm font-medium mb-2">
+                                                District
+                                            </label>
+
+                                            <Field
+                                                name="district"
+                                                placeholder="Enter district"
+                                                className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
+                                            />
+
+                                            {errors.district && touched.district && (
+                                                <p className="text-sm text-red-500 mt-1">
+                                                    {errors.district}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* City */}
+                                        <div>
+                                            <label className="block text-sm font-medium mb-2">
+                                                City / Municipality
+                                            </label>
+
+                                            <Field
+                                                name="city"
+                                                placeholder="Enter city"
+                                                className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
+                                            />
+
+                                            {errors.city && touched.city && (
+                                                <p className="text-sm text-red-500 mt-1">
+                                                    {errors.city}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Street */}
+                                        <div>
+                                            <label className="block text-sm font-medium mb-2">
+                                                Street Address
+                                            </label>
+
+                                            <Field
+                                                name="street"
+                                                placeholder="House number, street name"
+                                                className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
+                                            />
+
+                                            {errors.street && touched.street && (
+                                                <p className="text-sm text-red-500 mt-1">
+                                                    {errors.street}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Landmark */}
+                                        <div className="md:col-span-2">
+                                            <label className="block text-sm font-medium mb-2">
+                                                Landmark (Optional)
+                                            </label>
+
+                                            <Field
+                                                name="landmark"
+                                                placeholder="Nearby school, hospital, etc."
+                                                className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
+                                            />
+                                        </div>
+
+                                    </div>
+
+                                    <p className="text-xs text-gray-500 mt-4">
+                                        This address will automatically be saved to your account.
+                                    </p>
+
                                 </div>
-
-                                {/* Province */}
-                                <div>
-                                    <label className="block text-sm font-medium mb-2">
-                                        Province
-                                    </label>
-
-                                    <Field
-                                        name="province"
-                                        placeholder="Enter province"
-                                        className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
-                                    />
-
-                                    {errors.province && touched.province && (
-                                        <p className="text-sm text-red-500 mt-1">
-                                            {errors.province}
-                                        </p>
-                                    )}
-                                </div>
-
-                                {/* District */}
-                                <div>
-                                    <label className="block text-sm font-medium mb-2">
-                                        District
-                                    </label>
-
-                                    <Field
-                                        name="district"
-                                        placeholder="Enter district"
-                                        className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
-                                    />
-
-                                    {errors.district && touched.district && (
-                                        <p className="text-sm text-red-500 mt-1">
-                                            {errors.district}
-                                        </p>
-                                    )}
-                                </div>
-
-                                {/* City */}
-                                <div>
-                                    <label className="block text-sm font-medium mb-2">
-                                        City / Municipality
-                                    </label>
-
-                                    <Field
-                                        name="city"
-                                        placeholder="Enter city"
-                                        className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
-                                    />
-
-                                    {errors.city && touched.city && (
-                                        <p className="text-sm text-red-500 mt-1">
-                                            {errors.city}
-                                        </p>
-                                    )}
-                                </div>
-
-                                {/* Street */}
-                                <div>
-                                    <label className="block text-sm font-medium mb-2">
-                                        Street Address
-                                    </label>
-
-                                    <Field
-                                        name="street"
-                                        placeholder="House number, street name"
-                                        className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
-                                    />
-
-                                    {errors.street && touched.street && (
-                                        <p className="text-sm text-red-500 mt-1">
-                                            {errors.street}
-                                        </p>
-                                    )}
-                                </div>
-
-                                {/* Landmark */}
-                                <div className="md:col-span-2">
-                                    <label className="block text-sm font-medium mb-2">
-                                        Landmark (Optional)
-                                    </label>
-
-                                    <Field
-                                        name="landmark"
-                                        placeholder="Nearby school, hospital, etc."
-                                        className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-[#43B581]"
-                                    />
-                                </div>
-
-                            </div>
+                            )}
 
                             {/* Payment Method */}
                             <div className="mt-8">
+
                                 <h2 className="text-xl font-semibold text-gray-800 mb-4">
                                     Payment Method
                                 </h2>
 
                                 <label className="flex items-center gap-3 border border-[#43B581] bg-green-50 p-4 rounded-lg cursor-pointer">
+
                                     <Field
                                         type="radio"
                                         name="paymentMethod"
@@ -320,6 +584,7 @@ const Checkout = () => {
                                             Pay when your order arrives.
                                         </p>
                                     </div>
+
                                 </label>
 
                                 {errors.paymentMethod && touched.paymentMethod && (
@@ -327,6 +592,7 @@ const Checkout = () => {
                                         {errors.paymentMethod}
                                     </p>
                                 )}
+
                             </div>
 
                         </div>
@@ -357,7 +623,7 @@ const Checkout = () => {
 
                                     return (
                                         <div
-                                            key={item.product._id}
+                                            key={product._id}
                                             className="flex items-center gap-3"
                                         >
                                             <img
@@ -389,7 +655,9 @@ const Checkout = () => {
 
                                 <div className="flex justify-between text-gray-600">
                                     <span>Subtotal</span>
-                                    <span>Rs. {subtotal.toLocaleString("en-NP")}</span>
+                                    <span>
+                                        Rs. {subtotal.toLocaleString("en-NP")}
+                                    </span>
                                 </div>
 
                                 <div className="flex justify-between text-gray-600">

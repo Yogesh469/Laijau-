@@ -18,3 +18,9 @@ export const GetSingleOrder = async (orderId) => {
     const response = await API.get(`/orders/${orderId}`);
     return response.data;
 };
+
+// Cancel customer order
+export const CancelOrder = async (orderId) => {
+    const response = await API.put(`/orders/${orderId}/cancel`);
+    return response.data;
+};

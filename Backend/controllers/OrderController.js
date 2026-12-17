@@ -72,8 +72,8 @@ export const PlaceOrder = async (req, res) => {
                 // Calculate actual selling price
                 const price =
                     product.discountPrice !== null &&
-                    product.discountPrice !== undefined &&
-                    product.discountPrice < product.price
+                        product.discountPrice !== undefined &&
+                        product.discountPrice < product.price
                         ? product.discountPrice
                         : product.price;
 
@@ -258,4 +258,106 @@ export const GetSingleOrder = async (req, res) => {
 
     }
 
+};
+
+
+// Cancel customer's order
+export const CancelOrder = async (req, res) => {
+    const session = await mongoose.startSession();
+
+    try {
+        const { orderId } = req.params;
+
+        if (!mongoose.isValidObjectId(orderId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid order ID"
+            });
+        }
+
+        let cancelledOrder;
+
+        await session.withTransaction(async () => {
+
+            // Find order belonging to logged-in customer
+            const order = await Order.findOne({
+                _id: orderId,
+                customer: req.user.id
+            }).session(session);
+
+            if (!order) {
+                const error = new Error("Order not found");
+                error.statusCode = 404;
+                throw error;
+            }
+
+            // Only pending orders can be cancelled
+            if (order.orderStatus !== "pending") {
+                const error = new Error(
+                    "Only pending orders can be cancelled"
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            // Update order status only if it is still pending
+            cancelledOrder = await Order.findOneAndUpdate(
+                {
+                    _id: orderId,
+                    customer: req.user.id,
+                    orderStatus: "pending"
+                },
+                {
+                    $set: { orderStatus: "cancelled" }
+                },
+                {
+                    new: true,
+                    session
+                }
+            );
+
+            if (!cancelledOrder) {
+                const error = new Error(
+                    "Order cannot be cancelled"
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            
+            // Restore product stock
+            for (const item of order.items) {
+                const stockUpdate = await Product.updateOne(
+                    { _id: item.product },
+                    {
+                        $inc: { stock: item.quantity }
+                    },
+                    { session }
+                );
+
+                if (stockUpdate.matchedCount === 0) {
+                    throw new Error(`Product ${item.name} was not found.`);
+                }
+            }
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Order cancelled successfully",
+            order: cancelledOrder
+        });
+
+    } catch (error) {
+        console.error("Cancel Order Error:", error);
+
+        return res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.statusCode
+                ? error.message
+                : "Failed to cancel order"
+        });
+
+    } finally {
+        await session.endSession();
+    }
 };

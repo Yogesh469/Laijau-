@@ -20,6 +20,7 @@ import OrderDetails from "./pages/Customer/OrderDetails";
 import Checkout from "./pages/Customer/Checkout";
 import VerifyEmail from "./pages/Auth/VerifyEmail";
 import ResetPassword from "./pages/Auth/ResetPassword";
+import Addresses from "./pages/Customer/Addresses";
 
 // Temporary page until we build the actual page
 const ComingSoon = ({ title }) => {
@@ -63,7 +64,7 @@ const App = () => {
 
                     <Route path="cart" element={<Cart />} />
 
-                    <Route path="orders/:orderId" element={<OrderDetails />} />
+                    <Route path="/customer/orders/:id"  element={<OrderDetails />}   />
 
 
                     <Route path="checkout" element={<Checkout />} />
@@ -71,6 +72,7 @@ const App = () => {
                     <Route path="orders" element={<Orders />} />
 
                     <Route path="profile" element={<Profile />} />
+                    <Route path="addresses" element={<Addresses />} />
 
                 </Route>
             </Route>
@@ -79,7 +81,7 @@ const App = () => {
             <Route path="/" element={<Navigate to="/customer" replace />} />
 
             <Route path="*" element={<Navigate to="/customer" replace />} />
-            <Route path="/reset-password"   element={<ResetPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
         </Routes>
     );

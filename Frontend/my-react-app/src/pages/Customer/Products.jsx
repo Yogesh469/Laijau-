@@ -17,6 +17,10 @@ const Products = () => {
     const [selectedCategory, setSelectedCategory] = useState("All");
     const [sortBy, setSortBy] = useState("default");
 
+    // Price Filter States
+    const [minPrice, setMinPrice] = useState("");
+    const [maxPrice, setMaxPrice] = useState("");
+
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -55,18 +59,36 @@ const Products = () => {
 
     }, []);
 
-    // Search and Category Filtering
+    // Search, Category and Price Filtering
     const filteredProducts = products.filter((product) => {
 
-        const matchesSearch = product.name
-            .toLowerCase()
-            .includes(search.toLowerCase());
+        // Search by product name or brand
+        const matchesSearch =
+            product.name.toLowerCase().includes(search.toLowerCase()) ||
+            product.brand?.toLowerCase().includes(search.toLowerCase());
 
+        // Filter by category
         const matchesCategory =
             selectedCategory === "All" ||
             product.category === selectedCategory;
 
-        return matchesSearch && matchesCategory;
+        // Use discounted price when available
+        const productPrice = product.discountPrice ?? product.price;
+
+        // Minimum price filter
+        const matchesMinPrice =
+            minPrice === "" || productPrice >= Number(minPrice);
+
+        // Maximum price filter
+        const matchesMaxPrice =
+            maxPrice === "" || productPrice <= Number(maxPrice);
+
+        return (
+            matchesSearch &&
+            matchesCategory &&
+            matchesMinPrice &&
+            matchesMaxPrice
+        );
 
     });
 
@@ -96,6 +118,8 @@ const Products = () => {
         setSearch("");
         setSelectedCategory("All");
         setSortBy("default");
+        setMinPrice("");
+        setMaxPrice("");
     };
 
     return (
@@ -130,7 +154,7 @@ const Products = () => {
 
                     <input
                         type="text"
-                        placeholder="Search for products..."
+                        placeholder="Search for products or brands..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         className="h-14 w-full rounded-xl border border-border bg-white pl-12 pr-4 outline-none transition focus:border-brand"
@@ -180,6 +204,29 @@ const Products = () => {
                     </button>
 
                 ))}
+
+            </section>
+
+            {/* Price Range Filter */}
+            <section className="flex flex-col gap-4 sm:flex-row">
+
+                <input
+                    type="number"
+                    placeholder="Minimum Price (NPR)"
+                    value={minPrice}
+                    min="0"
+                    onChange={(e) => setMinPrice(e.target.value)}
+                    className="h-12 rounded-xl border border-border bg-white px-4 outline-none focus:border-brand"
+                />
+
+                <input
+                    type="number"
+                    placeholder="Maximum Price (NPR)"
+                    value={maxPrice}
+                    min="0"
+                    onChange={(e) => setMaxPrice(e.target.value)}
+                    className="h-12 rounded-xl border border-border bg-white px-4 outline-none focus:border-brand"
+                />
 
             </section>
 
@@ -386,7 +433,7 @@ const Products = () => {
                         </h3>
 
                         <p className="mt-2 text-sm text-body">
-                            Try searching with a different product name or category.
+                            Try changing your search or filter criteria.
                         </p>
 
                         <button
